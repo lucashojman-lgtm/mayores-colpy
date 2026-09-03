@@ -1,163 +1,280 @@
-# PROCESO — Armado mensual Gold Económico P&L
+# PROCESO — Armado mensual del Económico / P&L "Gold" desde el Mayor de Colppy
 
-> Documento de método para que cualquier sesión pueda cerrar un mes en una sola pasada,
-> replicando exactamente cómo se hizo Mayo 2026.
+> Instructivo definitivo del método usado a partir del cierre de **Mayo 2026**.
+> Objetivo: cargar el mes nuevo en la planilla maestra (`REAL-BDGT2026`), actualizar la
+> hoja `Trazabilidad` y que el **Resultado Neto del Gold coincida exactamente con el neto
+> del Mayor de Colppy** (diferencia ≤ $1).
 
-## Archivo maestro
+---
 
-- **`maestra/Economico y P&L 2026 - CLAUDE (MAESTRA).xlsx`** — última versión cerrada (incluye hasta **Mayo 2026**).
-- Cada mes se carga la columna nueva sobre ESTA maestra y se vuelve a guardar acá (commit).
-- **NO** tocar Budget (columnas X→AK) ni meses anteriores sin autorización.
-- Hoja principal: **`REAL-BDGT2026`**. Segunda hoja obligatoria: **`Trazabilidad`**.
+## 0. Reglas de oro
 
-## Reglas de oro
+1. **Origen Mayor.** Todo valor del Gold sale del Mayor de Colppy (o de la apertura de
+   Frontier). Prohibido inventar o estimar. Si algo no surge del Mayor → frenar y preguntar.
+2. **Cero movimientos fuera de sumatoria.** El 100% de los movimientos del mes tiene que
+   quedar clasificado dentro de alguna fila. **Neto total del Mayor = Resultado Neto del Gold.**
+3. **No tocar meses anteriores** ni el Budget sin autorización.
+4. **Si aparece un código nuevo** que no está en la tabla de mapeo → frenar, avisar y esperar
+   definición de a qué fila va.
 
-1. **Origen Mayor Colppy:** todo valor del Gold sale del Mayor (o de la apertura Frontier). Prohibido inventar/estimar. Código nuevo ⇒ frenar y preguntar.
-2. **Cero movimientos fuera de sumatoria:** el 100% de los movimientos del Mayor debe quedar dentro de algún subtotal. Si no sé dónde va → fila "A revisar".
-3. **Validación de cierre:** `Resultado Neto (R191) = neto del Mayor` (diferencia ≤ $1). El neto del Mayor = Σ(Crédito − Débito) de TODOS los movimientos del mes.
+---
 
-## Insumos cada mes
+## 1. Archivos de entrada (cada mes)
 
-1. **Mayor de Colppy** del mes (`.xls`). Ojo: el export suele venir acumulado (Nov-25 en adelante) → **filtrar solo el mes a cerrar** por fecha.
-2. La **apertura de Comercialización Frontier** (foto/planilla) ya viene abierta en el Mayor por concepto (líneas `CONST.PROV.COSTOS` de 5220/5221); no hace falta archivo aparte.
+| Archivo | Para qué |
+|---|---|
+| **Mayor de Colppy del mes** (`.xls`) | Fuente de todos los valores. Trae todos los movimientos con Código / Subcuenta / Detalle / Débito / Crédito. |
+| **Planilla maestra** (`.xlsx`) | Es la base. Se carga la columna del mes nuevo; NO se toca Budget ni meses anteriores. |
+| **Apertura Frontier** (foto o tabla) | Solo si hace falta desglosar Comercialización. Normalmente ya viene abierta en el Mayor (asientos `CONST.PROV.COSTOS`). |
 
-## Columna por mes (hoja REAL-BDGT2026)
+> El Mayor puede venir "acumulado" (todo el año). En ese caso **se filtra solo el mes que se
+> está cerrando** (por fecha) antes de trabajar.
 
-| Mes | Col | Mes | Col |
-|---|---|---|---|
-| Ene | I | Jul | O |
-| Feb | J | Ago | P |
-| Mar | K | Sep | Q |
-| **Abr** | **L** | Oct | R |
-| **May** | **M** | Nov | S |
-| **Jun** | **N** ← próximo | Dic | T |
+---
 
-La columna **V** es el acumulado YTD (`=SUM(I:<últ mes>)`); al cerrar un mes hay que **extender el rango** hasta la columna nueva y relabelar `V3` ("Acum <mes>"). El budget acumulado está en **AK** (`=SUM(X:AA...)`).
+## 2. Estructura de la planilla maestra
 
-## Estructura de filas (layout FINAL, post-Mayo)
+Hoja principal: **`REAL-BDGT2026`**.
 
-> Importante: en la versión final el usuario agregó filas espaciadoras en No Operativos,
-> así que los totales se corrieron. Estos son los números REALES vigentes:
+- **Columnas de meses REAL:** `I`=Ene, `J`=Feb, `K`=Mar, `L`=Abr, **`M`=May**, `N`=Jun … `T`=Dic.
+  → Cada mes se carga en su columna. **Junio = columna N.**
+- **Columna `V` = "Acum"** (año a la fecha) → `=SUM(I:<col del mes>)`. Se extiende un mes cada cierre.
+- **Columnas `X`…`AI` = Budget 2026** (no se tocan). `AK` = Acum budget.
+- **Filas de input** (líneas de negocio) = valores hardcodeados del mes.
+- **Filas de subtotal / total** = fórmulas (`=SUM(...)`). Ver §7.
 
-### Ingresos
-- R8-R17 Farmacias (Farmalink Prepagas/Apross/IOMA/Receta×3/PAMI/PAMI Imposic/Presentac Digit, Pcia ART)
-- R21-R35 Laboratorios (Astrazeneca, Avanter, Bayer, Ceoderma, **IQVIA=R26 (cod 5112)**, MaxVision, **Panalab Manual=R28 / Panalab Digital=R29**, Sidus Dermo, Sidus SA, Unyc, Healthcare, Colgate, Lazar)
-- R38 Obra Social
-- **R40 Subtotal Ingresos** = M37+M20+M7
-- **R41 IIBB** (cod 5612) — cargar valor real (hardcode, negativo)
-- **R42 Total Ingresos Netos** = SUM(M40:M41)
+**Signos:**
+- **Ingresos** → valor **positivo** (= Crédito − Débito del Mayor).
+- **Egresos operativos** → valor **positivo** (= Débito − Crédito). Si un rubro da neto
+  crédito (una reversión/reintegro, ej. JARIF), va **negativo**.
+- **No Operativos** → el valor va con el signo que corresponde a la fórmula del Resultado:
+  un **costo va positivo**, una **ganancia va negativa** (ver §6.7).
 
-### Egresos operativos (subtotales)
-- R46 Desarrollo `SUM(47:56)` · R58 Plataforma `SUM(59:69)` · R70 Servidores `SUM(71:72)` · R73 Cloudehesive `SUM(74)` · R75 Soporte `SUM(76:80)` · R81 Proyectos `SUM(82:86)` · R87 BZ `SUM(88:91)` · R93 Admin/Legales `SUM(94:102)` · R106 Personal `SUM(107:124)` · R125 Personal Extraord `SUM(126:127)` · R128 Oficina `SUM(129:150)` · R151 Organización `=M152` · R154 Imp DyC `=M155` · R157 Otros Gastos/Comercialización `SUM(158:166)` · R168 Riesgo `=M169`
-- **R171 Total Egresos Operativos** = M128+M106+M93+M87+M81+M75+M58+M46+M154+M157+M73+M151+M70+M168+M125
-- **R173 Resultado (Bruto)** = M42−M171
+---
 
-### No operativos (con filas espaciadoras en blanco entre cada uno)
-- R176 Gastos Bancarios (other income) · R178 Exchange rate (5121) · R180 Financing activities (5122/5123/**5128**) · R182 Interest (5126/5711) · R184 Other Taxes (5435) · R186 Income Tax (5426)
-- **R187 Total de Otros Egresos** = M176+M178+M180+M182+M184+M186
-- **R189 Total de Egresos** = M187+M171
-- **R191 Resultado (NETO)** = M173−M176−M178−M180−M182−M184−M186  ← debe igualar el neto del Mayor
+## 3. Paso a paso
 
-## Mapeo Código Colppy → fila Gold
+1. **Filtrar el mes** en el Mayor y listar el 100% de los movimientos.
+2. **Clasificar cada movimiento** a su fila según el mapeo (§5) y la metodología por rubro (§6).
+3. **Verificar las alertas recurrentes** (§8).
+4. **Calcular el neto por línea** (agrupando factura + reversión + constitución del mismo concepto).
+5. **Cargar la columna del mes** en `REAL-BDGT2026` (solo filas de input).
+6. **Ajustar fórmulas** que se corran / Acum / buscador (§7).
+7. **Actualizar `Trazabilidad`** (§9).
+8. **Verificación final** (§10): Resultado Neto = neto del Mayor (≤ $1).
 
-| Cod | Concepto | Fila |
+---
+
+## 4. Metodología general: "neto por línea"
+
+Colppy trabaja con provisiones. Un mismo concepto suele tener 3 tipos de asiento en el mes:
+
+- **Factura (FAV / Comp)** del período que se factura (suele ser el mes anterior).
+- **Disolución / Reversión** de la provisión del mes anterior (revierte lo estimado).
+- **Constitución** de la provisión del mes en curso (lo devengado del mes).
+
+**El valor del Gold para esa línea = la SUMA NETA de esos movimientos** (Crédito − Débito para
+ingresos; Débito − Crédito para egresos). Así el impacto real en el P&L del mes queda capturado
+y el total siempre cierra contra el Mayor.
+
+> Ejemplo (Bizland Original): facturas A1+A2+A3 + constitución del mes − reversión del mes anterior.
+
+---
+
+## 5. Mapeo Código Colppy → Fila del Gold
+
+> Los números de fila son de referencia de la maestra actual; si se insertan filas, lo que manda
+> es el **concepto**, no el número.
+
+| Cód | Concepto Colppy | Fila / Rubro Gold |
 |---|---|---|
-| 5111 | Ingresos farmacias/labs/medicina | R8–R38 (por línea) |
-| 5112 | IQVIA | R26 |
-| 5121 | Exchange Rate | R178 |
-| 5122/5123/**5128** | Financing activities | R180 |
-| 5126/5711 | Interest | R182 |
-| 5211 | Latorre R123 / Padilla R124 (Heuer suele venir por 5418→R149) | |
-| 5212 | Bapro R76 / Indicom R83 | |
-| 5213 | Atentus R60 · LP&A R62-63 · Cloudehesive R74 · Bizland R88(orig)/R89(deveng25)/R90(deveng26) · Nexsys R65 | |
-| 5214 | Acriter Dev R48 · Reserv R49-R53 | |
-| 5215 | Acriter Lic R47 · BGH R61 · Intertron R64 · Claude/Anthropic R66 · Adobe R69 | |
-| 5216 | Logisis R78 · Avanter Proy R82 | |
-| 5218 | Alfabeta (solo manual farmacéutico) R59 · Swhouse y Farmacias (incl **TRX IQVIA**) R84 | |
-| 5219 | Serdata R85 | |
-| 5220/5221 | Comercialización R158-R166 (ver abajo) | |
-| 5312 | Edenor R132 | |
-| 5314 | Metrotel(CPS) R133 · Claro(AMX) R135 | |
-| 5315 | Ageri R86 (puede ser negativo) | |
-| 5411+5412 | Sueldos R107 · SAC R108 · Bonos/Gratif R109 · Vacaciones R110 (cada uno = asiento 5411+5412 juntos) | |
-| 5415 | Estudio Contable R95 (Victor Romero) | |
-| **5416** | Impuesto al débito y crédito | **R155** |
-| 5417 | ARAKIM R117 · Banco CMF R176 | |
-| 5418 | Colppy R97 · LSD R101 · Argontech R136 · ZHUO R138 · Heuer R149 · Insumos Varios R137 · **Seccuracy/capacitación R141** | |
-| 5419 | Grupo Doble M R129 · Madison R130 | |
-| 5420 | Meridional R94 · Fed.Patronal R134 · Zurich R122 · Garantor R147 | |
-| 5421 | Valenzuela R150 | |
-| 5422 | Representación R119 | |
-| 5423 | Insumos Varios R137 | |
-| **5424** | Cursos / capacitación personal | **R141 (Seccuracy)** |
-| 5425/5436 | ABL/ARBA R131 | |
-| 5426 | Income Tax R186 | |
-| 5427 | Escribania Barcia/Arronda R98 (legal) | |
-| 5428 | Barrere/Natalia R114 · Visma R116 (SEPARADOS) | |
-| 5429 | Swiss Medical R111 · OSDE R112 | |
-| 5430 | Edenred R115 | |
-| 5431 | Megah R120 · JARIF R121 | |
-| 5432/5433 | Rendiciones R118 | |
-| 5435 | Other Taxes R184 (neto completo: Prov+Rev+DDJJ) | |
-| 5511 | Notebooks amort R139 | |
-| 5514 | Amort ABI R54 | |
-| 5515 | Gastos Organización R152 | |
-| 5516 | Servidores Lenovo R71 | |
-| 5612 | IIBB R41 | |
+| 5111 | Ingresos farmacias/labs/medicina | Ingresos (Farmalink F8-F17, Labs F21-F35, Obra Social F38) |
+| 5112 | IQVIA | F26 IQVIA |
+| 5612 | IIBB | F41 IIBB (contra-ingreso) |
+| 5121 | Diferencia de cambio | Exchange rate differences (No Op) |
+| 5122 / 5123 / 5126 / **5128** | Resultados financieros / tenencia / **intereses bancarios ganados** | **Financing activities** (No Op) |
+| 5211 | Honorarios (Latorre / Padilla) | F123 Latorre · F124 Padilla |
+| 5212 | Bapro / Indicom | F76 Bapro · F83 Indicom |
+| 5213 | Atentus / LP&A / Bizland / CloudHesive / Nexsys | F60 · F62-63 · F88-90 · F74 · F65 |
+| 5214 | Acriter Desarrollo / Reserv | F48 Acriter Dev · F49-53 Reserv |
+| 5215 | Acriter Lic / BGH / Intertron / Anthropic / Adobe | F47 · F61 · F64 · F66 · F69 |
+| 5216 | Logisis / Avanter Proyectos | F78 · F82 |
+| 5218 | Alfabeta / Swhouse-TRX IQVIA | F59 Alfabeta · **F84 Swhouse y Farmacias** |
+| 5219 | Serdata | F85 |
+| 5220 | Comercialización tecnológicos (PAMI, Cloud, Netactis, Agencia, OSANA) | F158-F166 (ver §6.5) |
+| 5221 | Comercialización gerenciamiento (PAMI) | **F158** (unido al PAMI) |
+| 5312 | Edenor | F132 |
+| 5314 | Metrotel (CPS) / Claro (AMX) | F133 · F135 |
+| 5315 | Ageri | Ageri (puede ser negativo) |
+| 5411 + 5412 | Sueldos + Cargas Sociales (asiento/SAC/Bonos/Vac) | F107 / F108 / F109 / F110 (**5411 y 5412 JUNTOS**) |
+| 5415 | Estudio Contable | F95 |
+| **5416** | **Impuesto Ley 25.413 (Débito y Crédito)** | **Impuesto al débito y al crédito** (costo operativo) |
+| 5417 | ARAKIM / Banco CMF | F117 ARAKIM · Gastos Bancarios (No Op) |
+| 5418 | Colppy / LSD / Argontech / ZHUO / Heuer / Insumos / Seccuracy | F97 · F101 · F136 · F138 · F149 · F137 · F141 |
+| 5419 | Alquiler Grupo Doble M / Madison | F129 · F130 |
+| 5420 | Meridional / Fed. Patronal / Zurich / Garantor | F94 · F134 · F122 · F147 |
+| 5421 | Valenzuela | F150 |
+| 5422 | Representación | F119 |
+| 5423 | Refrigerios / Supermercado | F137 Insumos Varios |
+| **5424** | **Cursos / Capacitación** | **F141 "Seccuracy"** (capacitación del personal) |
+| 5425 | Tasas / ABL | F131 |
+| 5426 | Impuesto a las ganancias | Income Tax (No Op) |
+| 5427 | Honorarios legales (Barcia) | F98 Escribanía Barcia |
+| 5428 | Barrere/Natalia (Doyharzabal) / Visma | F114 · F116 (**SEPARADAS**) |
+| 5429 | Swiss Medical / OSDE | F111 · F112 |
+| 5430 | Edenred | F115 |
+| 5431 | Megah / JARIF | F120 · F121 |
+| 5432 / 5433 | Rendiciones / Viáticos | F118 |
+| 5435 | Tasa Seguridad e Higiene (TSH) | Other Taxes (No Op) |
+| 5511 | Amortización notebooks | F139 |
+| 5514 | Amortización Software (Acriter ABI) | F54 |
+| 5515 | Gastos de Organización | F152 |
+| 5516 | Servidores Lenovo | F71 |
 
-## Comercialización (Frontier 5220/5221)
+---
 
-Tomar las líneas `CONST.PROV.COSTOS - <mes> - FRONTIER - ...` del Mayor (+ ajuste reversión/factura del mes anterior). Mapeo a:
-- **R158 Comercialización (PAMI)** = PAMI de 5220 **+ PAMI de 5221 (unidas)** + ajuste mes anterior
-- R159/R160/R161/R162 **Cloud Hesive** (CLOUD a valor Mayor, HS adicionales, Dif TC suma al costo, etc.)
-- R163 Netactis (Soporte) · R164 Netactis (Antivirus, si entra Trend Micro)
-- R165 Agencia Digital
-- **R166 Management (OSANA)** = OSANA de 5220 (NO va con PAMI)
+## 6. Metodología por rubro (detalle fino)
 
-## Alertas recurrentes (verificar cada mes)
+### 6.1 Ingresos (5111 / 5112)
+Neto por línea (§4). Cada cliente/servicio = factura del mes + disolución previsión mes anterior
++ constitución previsión del mes. El resultado incluye el pequeño ajuste del mes anterior.
 
-1. **Astrazeneca**: si hay 2 facturas, cargar 1, la otra pasa.
-2. **Sueldos R107** = asiento 5411 **+** 5412 juntos.
-3. **Barrere R114 vs Visma R116**: SEPARADOS (5428 tiene 2 movs).
-4. **Latorre R123 / Padilla R124 / Heuer R149**: tres filas distintas. Padilla: su reversión de mes anterior se cancela.
-5. **Other Taxes R184**: neto completo 5435 (Prov + Rev + DDJJ).
-6. **IIBB R41**: tomar Prov DDJJ del mes (neto 5612).
-7. **Ageri R86**: puede ser negativo.
-8. **Bizland**: R88 original (facturas + const − reversión) · R89 deveng 2025 (fijo) · R90 deveng 2026 (líneas P2026 del mes).
-9. **Reserv R49-R53**: usar el devengado REAL del mes (no hardcodes). RRHH prorrateado entre los 4 roles por sus pesos; Horas → R53. **Aprendizaje May: si un rol queda en 0 (.NET), su monto se suma al JAVA (R50).**
-10. **Income Tax / Other Taxes**: el cierre impositivo (Prov. IG, Prov./Rev. TSH) suele aparecer en un Mayor actualizado posterior — revisar versión más nueva del Mayor.
+- **Farmalink** se abre en 8 líneas (Prepagas, Apross, IOMA, Receta ×3, PAMI, PAMI Imposiciones).
+- **Panalab tiene 2 líneas:** **Manual** (solo "Bonos de Descuento Manual") y **Digital**
+  (**"Bonos Digitales" + las previsiones** de Panalab — disolución/constitución van a Digital).
+- **IIBB (5612):** tomar el neto (Prov. del mes − Rev. mes anterior − DDJJ). Va en F41 negativo.
 
-## Aprendizajes de Mayo 2026 (aplicar siempre)
+### 6.2 Desarrollo — Reserv (F49-F53)
+- Neto real del mes de Reserv (5214, subcuenta Reserv) = reversión mes anterior − factura mes anterior
+  − **constitución del mes**. **Lo que impacta es la constitución del mes** (lo demás se cancela).
+- Se **distribuye** entre los 4 roles fijos (F49 .NET, F50 JAVA, F51 Q&A, F52 Analista) según sus
+  pesos, y las **Horas** a F53 Variable.
+- **Los valores pueden achicarse** si Reserv factura menos el mes — está bien, se mantiene el método.
+- **Si un rol queda en 0** (ej. .NET en 0), **su monto se suma al JAVA** (F50).
 
-- **Panalab**: R28 = solo "Bonos de Descuento Manual"; **R29 = Bonos Digitales + las previsiones (disolución/constitución) de Panalab**.
-- **Alfabeta**: las 2 facturas "TRX IQVIA" NO van a Alfabeta (R59) → van a **Swhouse y Farmacias (R84)**. R59 solo "SERV.MANUAL FARMAC".
-- **Intereses Bancarios Ganados (5128)**: van a **Financing activities (R180)** como ganancia (se suma al financiero, R182 Interest queda 0).
-- **Reserv .NET en 0** → su importe se suma a JAVA.
-- **Códigos nuevos confirmados**: 5416 → R155 (Imp Déb/Créd) · 5424 → R141 (Seccuracy, capacitación) · 5128 → R180 (Financing).
+### 6.3 Sueldos (5411 + 5412)
+Siempre **asiento 5411 + asiento 5412 JUNTOS** en la misma fila. Separar por concepto:
+Sueldos (F107), SAC (F108), Bonos/Gratificación (F109), Vacaciones (F110).
 
-## Método de armado (paso a paso)
+### 6.4 Bizland (5213)
+- **F88 Original** = facturas TSA (A1+A2+A3) + constitución del mes − reversión mes anterior.
+- **F89 Deveng 2025** = suma de los `DEVENG.AMORTIZ BZ … (P2025)`.
+- **F90 Deveng 2026** = suma de los `DEVENG.AMORTIZ BZ … (P2026)`.
 
-1. **Parsear el Mayor** (`xlrd` para `.xls`), filtrar solo el mes a cerrar.
-2. **Clasificar el 100%** de los movimientos a su fila (ver mapeo). Agrupar neto = Σ(Crédito − Débito) por fila.
-3. **Cargar columna del mes** (Jun = N):
-   - Ingresos: valor = `neto (cred−deb)` (positivo).
-   - Egresos (operativos y no operativos): valor = `−neto` (= deb−cred); queda positivo si es costo, negativo si es un crédito/ganancia (ej. JARIF, Financing, Income Tax recovery).
-   - IIBB R41: valor real negativo (hardcode, reemplaza la fórmula `=-M40*M6`).
-   - Reserv: prorrateo exacto (residuo en R52 para que sume exacto).
-4. **Respetar las fórmulas existentes** de subtotales/totales. Si al insertar/correr filas alguna fórmula de la columna nueva queda desalineada respecto de la de Abril/Mayo, **espejarla**.
-5. **Extender el Acum (V)** hasta la columna del mes y relabelar `V3`.
-6. **Trazabilidad** (hoja 2): agregar, por cada fila Gold, sus movimientos del Mayor (Mes/Fila/Concepto/Cód/Subcuenta/Detalle/Débito/Crédito/Neto) + una fila **TOTAL** con `Valor Gold` y `Diferencia`. Semáforo: verde si |dif|≤$1, rojo si no. **Copiar el formato de las filas de Abril** (movimiento = verde claro `FFE2EFDA`; TOTAL = azul `FF2E75B6` texto blanco negrita; celda Diferencia verde `FF92D050`). Agregar el mes al dropdown de `E3` y a la fórmula del buscador `E4`.
-7. **Copiar el formato** de la columna del mes anterior a la nueva (mismo number_format, etc.).
-8. **Verificación final**: `R191 Resultado Neto = neto del Mayor` (≤$1). Trazabilidad sin rojos. Charts preservados (hoja "Info para Gráficos").
+### 6.5 Comercialización (5220 / 5221) — apertura Frontier
+Tomar el desglose de los asientos `CONST.PROV.COSTOS - <mes> - FRONTIER - …` del Mayor:
+- **PAMI (5220) + PAMI (5221) UNIDOS** en **F158 Comercialización**.
+- **OSANA → F166 Management** (solo OSANA).
+- **CLOUD → CloudHesive** (usar el valor del Mayor, no el de la foto si difiere).
+- **Dif TC CLOUD → suma al costo** de CloudHesive (no se netea).
+- Netactis, Agencia Digital → sus líneas.
+- El ajuste de reversión/factura del mes anterior se suma a **F158**.
 
-## Notas técnicas
-
-- Editar con **openpyxl** (`data_only=False` para conservar fórmulas). Conserva las 28 hojas y los 2 gráficos; igual conviene una mirada en Excel.
-- Para leer valores ya calculados, abrir con `data_only=True` (usa el caché de la última vez que se guardó en Excel).
-- El `.xls` viejo de Colppy requiere `xlrd`; los `.xlsx`, `openpyxl`.
-
-## Historial de cierres
-
-| Mes | Resultado Neto | Mayor (fecha export) |
+### 6.6 Códigos nuevos ya definidos
+| Código | Concepto | Dónde va |
 |---|---|---|
-| May-26 | $1.107.263.377,02 | Mayor al 12/06/2026 |
+| **5416** | Impuesto Ley 25.413 (Débito/Crédito) | Línea "Impuesto al débito y al crédito" (costo operativo) |
+| **5128** | Intereses Bancarios Ganados | **Financing activities**, sumado como ganancia |
+| **5424** | Cursos (ej. Platzi) | **F141 "Seccuracy"** (capacitación del personal) |
+
+### 6.7 No Operativos — signos
+La fórmula del Resultado **resta** cada línea de No Operativos. Por lo tanto:
+- **Costo → valor positivo** (Gastos Bancarios, Exchange rate, Other Taxes, Income Tax cuando es cargo).
+- **Ganancia → valor negativo** (Financing cuando es resultado positivo, Income Tax cuando es recupero).
+  Ej.: Financing = −(resultados financieros + tenencia + intereses ganados).
+
+---
+
+## 7. Ajuste de fórmulas cuando se corren filas
+
+Al cargar el mes o si se insertan filas, verificar que las fórmulas de la columna del mes
+**espejen la columna del mes anterior** (mismos rangos, corridos una columna):
+
+- Subtotales (`=SUM(...)`) de cada rubro.
+- Total Egresos Operativos, Resultado Bruto, Total Otros Egresos, Total de Egresos.
+- **Acum (col V):** extender de `=SUM(I:L)` a `=SUM(I:<mes>)` y renombrar el rótulo "Acum <mes>".
+- **Acum Budget (col AK):** extender a la columna del mes.
+- **IIBB:** cargar el valor real del Mayor (no dejar la fórmula estimada `=-M40*%`).
+- **Buscador de Trazabilidad (celda E4):** agregar el mes nuevo al mapeo mes→columna
+  (`IF(E3="<Mes>", INDEX('REAL-BDGT2026'!<col>:<col>, B3), …)`).
+
+---
+
+## 8. Alertas recurrentes (chequear todos los meses)
+
+1. **Astrazeneca:** si hay 2 facturas en un mes, cargar solo 1 (la otra pasa al mes siguiente).
+2. **Sueldos:** 5411 **+** 5412 juntos (nunca solo 5411).
+3. **Barrere/Natalia (F114) vs Visma (F116):** SEPARADAS (5428 tiene 2 movimientos distintos).
+4. **Latorre (F123) / Padilla (F124) / Heuer (F149):** tres filas distintas.
+5. **Heuer:** si hay reimputación 5211↔5418, va el neto.
+6. **Other Taxes (5435):** neto completo (Prov + Rev + DDJJ), no solo la provisión.
+7. **Fed. Patronal:** solo endosos. **La Meridional:** solo diferencia de cotización.
+8. **Insumos Varios (F137):** 5423 + 5316 + 5418 sin subcuenta específica.
+9. **IIBB:** tomar Prov./DDJJ del mes.
+10. **Ageri:** puede ser negativo.
+11. **Bizland Deveng 2026:** solo los `DEVENG … (P2026)`.
+12. **Reserv:** valores pueden achicarse; si un rol = 0, su monto pasa a JAVA.
+13. **Panalab:** las previsiones van a la línea **Digital**.
+14. **Alfabeta:** las facturas que dicen **"TRX IQVIA"** NO van a Alfabeta → van a **F84 Swhouse y Farmacias**. En Alfabeta solo queda "Serv. Manual Farmacéutico".
+15. **5128 Intereses ganados → Financing** (no Interest).
+16. **Comercialización:** PAMI (5220+5221) unido; OSANA → Management; CLOUD al valor del Mayor.
+
+---
+
+## 9. Hoja Trazabilidad
+
+Por cada fila del Gold, listar todos los movimientos del Mayor de ese concepto y cerrar con una
+fila **TOTAL**:
+
+- Columnas: **A** Mes · **B** Fila · **C** Concepto · **D** Cód (o "TOTAL") · **E** Subcuenta ·
+  **F** Detalle · **G** Débito · **H** Crédito · **I** Neto Mayor (Déb−Créd) · **J** Valor Gold ·
+  **K** Diferencia.
+- **Formato (espejar el mes anterior):** movimientos en verde claro; fila TOTAL en azul con texto
+  blanco en negrita; celda **K (Diferencia)** en **verde 🟢 si cierra**, **rojo 🔴 si no**.
+- **K = 0** cuando el neto del Mayor coincide con el Valor Gold cargado.
+- Agregar el mes nuevo al **dropdown del buscador** (celda E3).
+
+---
+
+## 10. Verificación final (obligatoria)
+
+- Subtotales y totales recalculados sin errores.
+- Todas las filas TOTAL de Trazabilidad del mes en **🟢** (diferencia ≤ $1).
+- **Resultado Neto del Gold = neto total del Mayor de Colppy** (Ingresos Netos − Total de Egresos).
+- Diferencia objetivo: **≤ $1** (idealmente $0).
+- Confirmar que se preservaron gráficos y demás hojas.
+
+---
+
+## 11. Aviso por mail
+
+El proceso se enmarca entre dos avisos por correo:
+
+- **Aviso de INICIO — "Mayor listo".** El disparador del cierre es el mail (típicamente de quien
+  exporta desde Colppy, ej. Silvina) avisando que **el Mayor del mes ya está exportado y listo**.
+  Recién con ese aviso se arranca el armado. Si durante el cierre el Mayor se vuelve a exportar
+  (por ejemplo por el asiento de impuestos), llega un nuevo aviso → **rehacer con la última versión**.
+
+- **Aviso de CIERRE — "mes cargado y conciliado".** Al terminar, se envía un mail confirmando que
+  el Económico / P&L del mes quedó **cargado, con la Trazabilidad actualizada y el Resultado Neto
+  conciliado contra el Mayor** (diferencia ≤ $1). El mail debería incluir, como mínimo:
+  - Mes cerrado y fecha del Mayor usado.
+  - **Resultado Neto del mes** y confirmación de diferencia $0 (o ≤ $1).
+  - Novedades del mes (códigos nuevos, líneas que se movieron, valores editoriales si los hubo).
+  - Puntos pendientes de confirmación, si quedara alguno.
+
+> Este aviso de cierre se puede **automatizar** (redactar y enviar el mail al terminar el armado)
+> a la lista que definan. Definir destinatarios y asunto estándar.
+
+---
+
+## 12. Aprendizajes incorporados en el cierre de Mayo 2026
+
+- Panalab Digital absorbe las previsiones de Panalab.
+- Las TRX IQVIA facturadas por Alfabeta van a Swhouse (F84), no a Alfabeta.
+- Intereses bancarios ganados (5128) van a Financing como ganancia.
+- Reserv: si .NET queda en 0, su monto va a JAVA.
+- Códigos nuevos ubicados: 5416 (Imp. Déb/Créd, costo operativo), 5424 (capacitación → Seccuracy).
+- Comercialización: PAMI unido en F158, OSANA solo en Management.
+- El cierre de impuestos (Provisión IG 5426 e IIBB/TSH) suele llegar en una actualización posterior
+  del Mayor: revisar si el Mayor se re-exportó antes de dar por cerrado el mes.
